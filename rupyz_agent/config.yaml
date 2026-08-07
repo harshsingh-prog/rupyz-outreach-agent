@@ -1,0 +1,165 @@
+# =============================================================================
+# config.yaml — rupyz multi-agent outreach system
+# =============================================================================
+#
+# ALL secrets are referenced as ${ENV_VAR_NAME} and are NEVER hardcoded.
+# Set the corresponding environment variables in your deployment environment
+# (e.g. via .env + python-dotenv, AWS Secrets Manager, or Kubernetes secrets).
+#
+# To use a .env file locally, run:
+#   pip install python-dotenv
+#   # then at the top of pipeline.py or a bootstrap script:
+#   from dotenv import load_dotenv; load_dotenv()
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# OpenAI — used by ICP, personalization, engagement (reply classification),
+#           and handoff (talking points) agents
+# -----------------------------------------------------------------------------
+openai:
+  api_key: ${OPENAI_API_KEY}
+  # Supported: gpt-4o, gpt-4o-mini, gpt-4-turbo
+  model: gpt-4o
+
+# -----------------------------------------------------------------------------
+# SerpAPI — used by discovery and enrichment agents for Google SERP searches
+# Get your key at https://serpapi.com
+# -----------------------------------------------------------------------------
+serp_api_key: ${SERP_API_KEY}
+
+# -----------------------------------------------------------------------------
+# SMTP — for outreach emails (Day 1) and breakup emails (Day 14)
+# Compatible with: Gmail (App Password), SendGrid, AWS SES, Mailgun
+# -----------------------------------------------------------------------------
+smtp:
+  host: ${SMTP_HOST}          # e.g. smtp.gmail.com or smtp.sendgrid.net
+  port: ${SMTP_PORT}          # usually 587 (STARTTLS) or 465 (SSL)
+  user: ${SMTP_USER}          # your sender email address
+  password: ${SMTP_PASSWORD}  # app password or API key
+  from_name: "rupyz Team"
+
+# -----------------------------------------------------------------------------
+# Email Management System (outbound) — validation, queue, SMTP delivery,
+# tracking.  All keys are optional; the defaults below are applied by
+# config_loader.get_email_settings() when a key is absent.
+# -----------------------------------------------------------------------------
+email:
+  # --- SMTP delivery / transport ---
+  use_ssl: false             # implicit SSL (port 465). Overrides use_tls.
+  use_tls: true              # STARTTLS (port 587) when use_ssl is false
+  timeout_seconds: 30        # per-connection socket timeout
+  max_retries: 3             # transient-failure retries before marking failed
+  retry_backoff_seconds: 5   # initial backoff between retries
+  retry_backoff_multiplier: 2.0   # exponential backoff factor
+  dry_run: false             # if true, never open a socket — simulate success
+  # --- sending policy ---
+  batch_size: 50             # max messages a worker claims per process_queue()
+  default_campaign: "default"
+  # --- recipient validation policy ---
+  reject_disposable: true    # skip disposable-domain recipients
+  reject_role_based: false   # skip role addresses (info@, sales@, ...)
+  # --- logging ---
+  log_file: logs/email.log   # detailed email log (set empty to disable)
+  # --- integration ---
+  route_through_manager: true  # send sequence email steps via the Email
+                               # Management System (validation, dedupe, scoring,
+                               # queue, tracking, retry). false = legacy SMTP path.
+
+# -----------------------------------------------------------------------------
+# Inbound email ingestion (IMAP) — receive replies and persist them.
+# Parsing, thread matching and storage only; NO AI classification here.
+# -----------------------------------------------------------------------------
+inbound:
+  enabled: false               # gate for a long-running poller service
+  poll_interval_seconds: 120   # delay between polls in the poller loop
+  mark_seen: true              # mark ingested messages \Seen on the server
+  max_messages_per_poll: 50    # per-mailbox safety cap per poll
+  connect_retries: 2           # reconnect attempts per account per poll
+  retry_backoff_seconds: 5     # initial reconnect backoff (doubles each retry)
+  accounts:
+    # provider presets: gmail -> imap.gmail.com:993 SSL,
+    #                   outlook/office365 -> outlook.office365.com:993 SSL,
+    #                   generic -> supply host/port yourself.
+    - name: primary
+      provider: gmail          # gmail | outlook | office365 | generic
+      host: ""                 # required only for provider: generic
+      port: 993
+      use_ssl: true
+      user: ${IMAP_USER}
+      password: ${IMAP_PASSWORD}   # Gmail/M365: use an app password
+      mailboxes: ["INBOX"]     # multiple mailboxes supported
+
+# -----------------------------------------------------------------------------
+# LinkedIn automation — optional; connect a BSP/webhook for LinkedIn steps
+# Recommended integration: Phantombuster, Expandi, or your own cookie-based bot
+# Leave blank to skip LinkedIn steps (they'll be logged as "skipped")
+# -----------------------------------------------------------------------------
+linkedin:
+  automation_webhook: ${LINKEDIN_AUTOMATION_WEBHOOK}
+  # cookie: ${LINKEDIN_COOKIE}  # uncomment only if using direct cookie auth
+
+# -----------------------------------------------------------------------------
+# WhatsApp Business — for Day 7 outreach
+# Supported BSPs: Gupshup, Interakt, Wati, Meta Cloud API
+# -----------------------------------------------------------------------------
+whatsapp:
+  bsp_api_key: ${WHATSAPP_BSP_API_KEY}
+  bsp_url: ${WHATSAPP_BSP_URL}      # BSP endpoint URL
+  sender_number: ${WHATSAPP_SENDER_NUMBER}   # E.164 format e.g. +919999999999
+
+# -----------------------------------------------------------------------------
+# Voice call integration — for Day 10 task creation
+# Supported diallers: Exotel, MyOperator, Knowlarity, Servetel
+# If VOICE_WEBHOOK_URL is blank, voice step is logged but no webhook fires
+# -----------------------------------------------------------------------------
+voice:
+  webhook_url: ${VOICE_WEBHOOK_URL}
+
+# -----------------------------------------------------------------------------
+# Slack — for qualified lead dossier notifications
+# Create an Incoming Webhook at https://api.slack.com/messaging/webhooks
+# -----------------------------------------------------------------------------
+slack_webhook_url: ${SLACK_WEBHOOK_URL}
+
+# -----------------------------------------------------------------------------
+# CRM — HubSpot or Zoho (set CRM_PROVIDER to "hubspot" or "zoho")
+# -----------------------------------------------------------------------------
+crm:
+  provider: ${CRM_PROVIDER}         # "hubspot" or "zoho"
+  hubspot_api_key: ${HUBSPOT_API_KEY}
+  zoho_access_token: ${ZOHO_ACCESS_TOKEN}
+  zoho_org_id: ${ZOHO_ORG_ID}
+
+# -----------------------------------------------------------------------------
+# Pipeline runtime settings
+# -----------------------------------------------------------------------------
+
+# Max outreach actions per calendar day (to stay within channel limits)
+daily_outreach_limit: 100
+
+# How many companies to enrich simultaneously (higher = faster but more API calls)
+enrichment_concurrency: 5
+
+# SQLite database path (relative to project root)
+# Override with RUPYZ_DB_PATH env var for absolute paths in production
+db_path: rupyz_leads.db
+
+# Scoring thresholds — leads below min_total_score are not pushed into outreach
+scoring_thresholds:
+  min_total_score: 30        # out of 100 — below this = skip
+  min_pain_score: 8          # out of 25 — below this = deprioritise
+  handoff_pain_score: 18     # pain_score above this + positive reply = qualified
+
+# -----------------------------------------------------------------------------
+# Discovery settings
+# -----------------------------------------------------------------------------
+discovery:
+  max_results: 200            # max lookalike companies to discover per run
+  serp_results_per_query: 10  # organic results per SERP page
+
+# -----------------------------------------------------------------------------
+# Logging
+# -----------------------------------------------------------------------------
+logging:
+  level: INFO                 # DEBUG | INFO | WARNING | ERROR
+  log_file: logs/pipeline.log

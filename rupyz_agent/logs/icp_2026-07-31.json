@@ -1,0 +1,70 @@
+{
+  "top_categories": [
+    "Packaged Foods",
+    "Personal Care",
+    "FMCG",
+    "Pharma/Nutraceuticals",
+    "Health & Nutrition"
+  ],
+  "common_pain_signals": [
+    "WhatsApp order chaos",
+    "Manual beat plans",
+    "No secondary sales visibility",
+    "Distributor outstanding disputes",
+    "Tally mismatch with distributor ledgers",
+    "Scaling offline D2C",
+    "Manual secondary sales reports",
+    "No GPS tracking for field team"
+  ],
+  "geo_concentrations": [
+    "Pan India",
+    "North India",
+    "West India",
+    "South India"
+  ],
+  "company_size_range": {
+    "distributor_count": {
+      "min": 80,
+      "max": 400,
+      "median": 180
+    },
+    "retailer_count": {
+      "min": 8000,
+      "max": 35000,
+      "median": 18000
+    },
+    "field_team_size": {
+      "min": 120,
+      "max": 500,
+      "median": 260
+    }
+  },
+  "decision_maker_titles": [
+    "Sales Head",
+    "Distribution Head",
+    "Founder/MD",
+    "Operations Head",
+    "VP Sales",
+    "Digital Head"
+  ],
+  "erp_landscape": [
+    "Tally",
+    "SAP",
+    "Busy",
+    "Zoho",
+    "Oracle"
+  ],
+  "avg_conversion_signals": [
+    "Reduction in order errors",
+    "Increase in on-time orders",
+    "Scheme leakage reduction",
+    "Dispute resolution",
+    "API integration with existing systems"
+  ],
+  "icp_summary": "The ideal customer for rupyz is a mid to large-sized FMCG, CPG, or personal care brand operating across India with a significant distributor and retailer network. They typically face challenges with manual processes, lack of real-time data, and ERP integration issues. Decision-makers are often in sales or distribution leadership roles, seeking solutions to enhance operational efficiency and data visibility.",
+  "_meta": {
+    "source_csv": "data/sample_clients.csv",
+    "client_count": 10,
+    "model_used": "gpt-4o"
+  }
+}

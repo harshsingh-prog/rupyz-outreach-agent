@@ -1,0 +1,27 @@
+# Rupyz Studio — Streamlit runtime configuration.
+# The visual theme is applied by config/theme.py so dark and light modes can be
+# switched at runtime; these values only set sensible startup defaults.
+
+[theme]
+base = "dark"
+primaryColor = "#5B8CFF"
+backgroundColor = "#0B0D10"
+secondaryBackgroundColor = "#12151A"
+textColor = "#E9EDF4"
+font = "sans serif"
+
+[server]
+headless = true
+runOnSave = false
+maxUploadSize = 25          # MB — clients CSVs are small
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+showErrorDetails = false    # tracebacks are translated by utils/errors.py
+toolbarMode = "minimal"
+
+[logger]
+level = "info"

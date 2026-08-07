@@ -1,0 +1,86 @@
+# =============================================================================
+# requirements.txt — rupyz multi-agent outreach system
+# =============================================================================
+# Install with:  pip install -r requirements.txt
+# Python >= 3.10 required
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# AI / LLM
+# ---------------------------------------------------------------------------
+openai>=1.30.0                  # GPT-4o for ICP extraction, personalization,
+                                # reply classification, talking points
+
+# ---------------------------------------------------------------------------
+# HTTP / Web
+# ---------------------------------------------------------------------------
+requests>=2.31.0                # SERP API calls, webhook POSTs, WhatsApp BSP
+beautifulsoup4>=4.12.0          # Website text extraction for enrichment
+lxml>=5.1.0                     # Fast HTML parser (bs4 backend)
+
+# ---------------------------------------------------------------------------
+# Database
+# ---------------------------------------------------------------------------
+SQLAlchemy>=2.0.0               # ORM models (Lead, SequenceLog)
+# Note: SQLite is bundled with Python; no separate driver needed.
+# For PostgreSQL in production, add:
+#   psycopg2-binary>=2.9.0
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+PyYAML>=6.0.1                   # config.yaml parsing
+
+# ---------------------------------------------------------------------------
+# Environment / Secrets
+# ---------------------------------------------------------------------------
+python-dotenv>=1.0.0            # Load .env file in local development
+
+# ---------------------------------------------------------------------------
+# Async
+# ---------------------------------------------------------------------------
+# asyncio is part of Python stdlib — no separate package needed
+
+# ---------------------------------------------------------------------------
+# Email
+# ---------------------------------------------------------------------------
+# smtplib is part of Python stdlib
+
+# ---------------------------------------------------------------------------
+# Data processing
+# ---------------------------------------------------------------------------
+# csv, json, pathlib are part of Python stdlib
+
+# ---------------------------------------------------------------------------
+# Optional: Alembic for production database migrations
+# ---------------------------------------------------------------------------
+alembic>=1.13.0                 # Incremental schema migrations (recommended
+                                # for production; lightweight migrations in
+                                # models/lead.py cover simple cases)
+
+# ---------------------------------------------------------------------------
+# Optional: CRM clients (install only what you use)
+# ---------------------------------------------------------------------------
+# hubspot-api-client>=8.1.0     # Official HubSpot Python SDK (optional)
+# zcrmsdk>=3.0.0                # Zoho CRM SDK (optional)
+
+# ---------------------------------------------------------------------------
+# Optional: Enhanced LinkedIn automation
+# ---------------------------------------------------------------------------
+# playwright>=1.43.0            # Browser automation for LinkedIn
+# pyppeteer>=1.0.2              # Alternative headless browser
+
+# ---------------------------------------------------------------------------
+# Development / Testing
+# ---------------------------------------------------------------------------
+pytest>=8.1.0
+pytest-asyncio>=0.23.0
+pytest-mock>=3.12.0
+black>=24.3.0                   # Code formatter
+ruff>=0.4.0                     # Fast linter
+mypy>=1.9.0                     # Type checker
+
+# ---------------------------------------------------------------------------
+# Documentation build (used by generate_pdf.py — not required at runtime)
+# ---------------------------------------------------------------------------
+reportlab>=4.0.0               # PDF generation for the project guide

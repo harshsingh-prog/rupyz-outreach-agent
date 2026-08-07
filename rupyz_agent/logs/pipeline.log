@@ -1,0 +1,109 @@
+2026-07-28 17:33:13,462  INFO      pipeline  === MODE: discover ===
+2026-07-28 17:33:13,462  INFO      pipeline  Step 1/2: Extracting ICP from data/sample_clients.csv
+2026-07-28 17:33:13,475  INFO      agents.icp_agent  Loaded 10 client rows from data\sample_clients.csv
+2026-07-28 17:33:14,360  INFO      agents.icp_agent  Calling OpenAI gpt-4o for ICP extraction (10 clients)…
+2026-07-28 17:33:24,200  INFO      httpx  HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-07-28 17:33:24,202  INFO      openai._base_client  Retrying request to /chat/completions in 0.384404 seconds
+2026-07-28 17:33:25,322  INFO      httpx  HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-07-28 17:33:25,322  INFO      openai._base_client  Retrying request to /chat/completions in 0.974369 seconds
+2026-07-28 17:33:26,736  INFO      httpx  HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-07-28 17:33:26,744  ERROR     pipeline  Pipeline failed: Error code: 429 - {'error': {'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, read the docs: https://platform.openai.com/docs/guides/error-codes/api-errors.', 'type': 'insufficient_quota', 'param': None, 'code': 'insufficient_quota'}}
+Traceback (most recent call last):
+  File "D:\rupyz agentic ai\rupyz_agent\pipeline.py", line 619, in <module>
+    results = run_discover(args.clients_csv, config, max_results=args.max_results)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\pipeline.py", line 351, in run_discover
+    icp = extract_icp(clients_csv)
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\agents\icp_agent.py", line 250, in extract_icp
+    icp = _call_gpt(client_data, _model)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\agents\icp_agent.py", line 159, in _call_gpt
+    response = oa_client.chat.completions.create(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\.venv\Lib\site-packages\openai\_utils\_utils.py", line 298, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\.venv\Lib\site-packages\openai\resources\chat\completions\completions.py", line 1284, in create
+    return self._post(
+           ^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\.venv\Lib\site-packages\openai\_base_client.py", line 1360, in post
+    return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\.venv\Lib\site-packages\openai\_base_client.py", line 1133, in request
+    raise self._make_status_error_from_response(err.response) from None
+openai.RateLimitError: Error code: 429 - {'error': {'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, read the docs: https://platform.openai.com/docs/guides/error-codes/api-errors.', 'type': 'insufficient_quota', 'param': None, 'code': 'insufficient_quota'}}
+2026-07-28 17:44:15,184  INFO      pipeline  === MODE: discover ===
+2026-07-28 17:44:15,184  INFO      pipeline  Step 1/2: Extracting ICP from data/sample_clients.csv
+2026-07-28 17:44:15,184  INFO      agents.icp_agent  Loaded 10 client rows from data\sample_clients.csv
+2026-07-28 17:44:15,235  INFO      agents.icp_agent  Calling OpenAI gpt-4o for ICP extraction (10 clients)…
+2026-07-28 17:44:17,187  INFO      httpx  HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-07-28 17:44:17,189  INFO      openai._base_client  Retrying request to /chat/completions in 0.416320 seconds
+2026-07-28 17:44:18,184  INFO      httpx  HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-07-28 17:44:18,184  INFO      openai._base_client  Retrying request to /chat/completions in 0.997979 seconds
+2026-07-28 17:44:19,686  INFO      httpx  HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 429 Too Many Requests"
+2026-07-28 17:44:19,686  ERROR     pipeline  Pipeline failed: Error code: 429 - {'error': {'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, read the docs: https://platform.openai.com/docs/guides/error-codes/api-errors.', 'type': 'insufficient_quota', 'param': None, 'code': 'insufficient_quota'}}
+Traceback (most recent call last):
+  File "D:\rupyz agentic ai\rupyz_agent\pipeline.py", line 619, in <module>
+    results = run_discover(args.clients_csv, config, max_results=args.max_results)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\pipeline.py", line 351, in run_discover
+    icp = extract_icp(clients_csv)
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\agents\icp_agent.py", line 250, in extract_icp
+    icp = _call_gpt(client_data, _model)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\agents\icp_agent.py", line 159, in _call_gpt
+    response = oa_client.chat.completions.create(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\.venv\Lib\site-packages\openai\_utils\_utils.py", line 298, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\.venv\Lib\site-packages\openai\resources\chat\completions\completions.py", line 1284, in create
+    return self._post(
+           ^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\.venv\Lib\site-packages\openai\_base_client.py", line 1360, in post
+    return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\rupyz agentic ai\rupyz_agent\.venv\Lib\site-packages\openai\_base_client.py", line 1133, in request
+    raise self._make_status_error_from_response(err.response) from None
+openai.RateLimitError: Error code: 429 - {'error': {'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, read the docs: https://platform.openai.com/docs/guides/error-codes/api-errors.', 'type': 'insufficient_quota', 'param': None, 'code': 'insufficient_quota'}}
+2026-07-31 15:22:08,330  INFO      pipeline  === MODE: discover ===
+2026-07-31 15:22:08,330  INFO      pipeline  Step 1/2: Extracting ICP from data/sample_clients.csv
+2026-07-31 15:22:08,365  INFO      agents.icp_agent  Loaded 10 client rows from data\sample_clients.csv
+2026-07-31 15:22:08,467  INFO      agents.icp_agent  Calling OpenAI gpt-4o for ICP extraction (10 clients)…
+2026-07-31 15:22:14,945  INFO      httpx  HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+2026-07-31 15:22:14,945  INFO      agents.icp_agent  ICP extracted successfully. Top categories: ['Packaged Foods', 'Personal Care', 'FMCG', 'Pharma/Nutraceuticals', 'Health & Nutrition']
+2026-07-31 15:22:14,945  INFO      pipeline  ICP summary: The ideal customer for rupyz is a mid to large-sized FMCG, CPG, or personal care brand operating across India with a significant distributor and retailer network. They typically face challenges with manual processes, lack of real-time data, and ERP integration issues. Decision-makers are often in sales or distribution leadership roles, seeking solutions to enhance operational efficiency and data visibility.
+2026-07-31 15:22:14,945  INFO      pipeline  Step 2/2: Discovering lookalike brands (max=15)
+2026-07-31 15:22:14,945  INFO      agents.discovery_agent  Built 28 SERP queries from ICP
+2026-07-31 15:22:14,945  INFO      agents.discovery_agent  [1/28] Searching: site:linkedin.com/company "Packaged Foods" brand India distributor
+2026-07-31 15:22:17,821  INFO      agents.discovery_agent  [2/28] Searching: site:indiamart.com "Packaged Foods" brand manufacturer India distributor
+2026-07-31 15:22:22,690  INFO      agents.discovery_agent  [3/28] Searching: "Packaged Foods" brand India "area sales manager" OR "ASM" OR "distribution head
+2026-07-31 15:22:24,836  INFO      agents.discovery_agent  [4/28] Searching: site:tradeindia.com "Packaged Foods" manufacturer brand India
+2026-07-31 15:22:26,979  INFO      agents.discovery_agent  [5/28] Searching: "Packaged Foods" FMCG brand India distributor network (Pan India OR North India 
+2026-07-31 15:22:29,584  INFO      agents.discovery_agent  [6/28] Searching: site:linkedin.com/company "Personal Care" brand India distributor
+2026-07-31 15:22:32,922  INFO      agents.discovery_agent  [7/28] Searching: site:indiamart.com "Personal Care" brand manufacturer India distributor
+2026-07-31 15:22:35,467  INFO      agents.discovery_agent  [8/28] Searching: "Personal Care" brand India "area sales manager" OR "ASM" OR "distribution head"
+2026-07-31 15:22:38,126  INFO      agents.discovery_agent  [9/28] Searching: site:tradeindia.com "Personal Care" manufacturer brand India
+2026-07-31 15:22:40,586  INFO      agents.discovery_agent  [10/28] Searching: "Personal Care" FMCG brand India distributor network (Pan India OR North India O
+2026-07-31 15:22:44,882  INFO      agents.discovery_agent  [11/28] Searching: site:linkedin.com/company "FMCG" brand India distributor
+2026-07-31 15:22:47,660  INFO      agents.discovery_agent  [12/28] Searching: site:indiamart.com "FMCG" brand manufacturer India distributor
+2026-07-31 15:22:49,945  INFO      agents.discovery_agent  [13/28] Searching: "FMCG" brand India "area sales manager" OR "ASM" OR "distribution head" hiring s
+2026-07-31 15:22:52,688  INFO      agents.discovery_agent  [14/28] Searching: site:tradeindia.com "FMCG" manufacturer brand India
+2026-07-31 15:22:55,837  INFO      agents.discovery_agent  [15/28] Searching: "FMCG" FMCG brand India distributor network (Pan India OR North India OR West In
+2026-07-31 15:22:59,431  INFO      agents.discovery_agent  [16/28] Searching: site:linkedin.com/company "Pharma/Nutraceuticals" brand India distributor
+2026-07-31 15:23:02,878  INFO      agents.discovery_agent  [17/28] Searching: site:indiamart.com "Pharma/Nutraceuticals" brand manufacturer India distributor
+2026-07-31 15:23:06,654  INFO      agents.discovery_agent  [18/28] Searching: "Pharma/Nutraceuticals" brand India "area sales manager" OR "ASM" OR "distributi
+2026-07-31 15:23:13,655  INFO      agents.discovery_agent  [19/28] Searching: site:tradeindia.com "Pharma/Nutraceuticals" manufacturer brand India
+2026-07-31 15:23:21,071  INFO      agents.discovery_agent  [20/28] Searching: "Pharma/Nutraceuticals" FMCG brand India distributor network (Pan India OR North
+2026-07-31 15:23:28,073  INFO      agents.discovery_agent  [21/28] Searching: site:linkedin.com/company "Health & Nutrition" brand India distributor
+2026-07-31 15:23:32,030  INFO      agents.discovery_agent  [22/28] Searching: site:indiamart.com "Health & Nutrition" brand manufacturer India distributor
+2026-07-31 15:23:36,962  INFO      agents.discovery_agent  [23/28] Searching: "Health & Nutrition" brand India "area sales manager" OR "ASM" OR "distribution 
+2026-07-31 15:23:39,601  INFO      agents.discovery_agent  [24/28] Searching: site:tradeindia.com "Health & Nutrition" manufacturer brand India
+2026-07-31 15:23:42,187  INFO      agents.discovery_agent  [25/28] Searching: "Health & Nutrition" FMCG brand India distributor network (Pan India OR North In
+2026-07-31 15:23:44,764  INFO      agents.discovery_agent  [26/28] Searching: FMCG brand India "WhatsApp order chaos" distributor
+2026-07-31 15:23:52,708  INFO      agents.discovery_agent  [27/28] Searching: FMCG brand India "Manual beat plans" distributor
+2026-07-31 15:23:55,290  INFO      agents.discovery_agent  [28/28] Searching: FMCG brand India "No secondary sales visibility" distributor
+2026-07-31 15:23:56,654  INFO      agents.discovery_agent  Discovery complete: 39 unique companies found, returning top 15
+2026-07-31 15:23:56,654  INFO      pipeline  Discovered 15 companies

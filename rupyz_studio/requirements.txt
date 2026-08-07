@@ -1,0 +1,29 @@
+# =============================================================================
+# Rupyz Studio — Streamlit UI layer
+# -----------------------------------------------------------------------------
+# These are the UI layer's own dependencies. The agent backend keeps its own
+# requirements.txt; install BOTH into the same environment:
+#
+#   pip install -r ../rupyz_agent/requirements.txt
+#   pip install -r requirements.txt
+#
+# Python >= 3.10
+# =============================================================================
+
+# --- Application framework ---------------------------------------------------
+streamlit>=1.40.0          # st.navigation, st.Page, dataframe row selection
+
+# --- Data & visualisation ----------------------------------------------------
+pandas>=2.1.0              # results grid backing frame
+plotly>=5.20.0             # dashboard charts
+
+# --- Export ------------------------------------------------------------------
+openpyxl>=3.1.2            # formatted Excel workbooks
+
+# --- Security ----------------------------------------------------------------
+cryptography>=42.0.0       # Fernet encryption for the local credential vault
+
+# -----------------------------------------------------------------------------
+# Inherited from the backend (listed so a standalone install still works):
+#   openai, requests, beautifulsoup4, lxml, PyYAML, python-dotenv, SQLAlchemy
+# -----------------------------------------------------------------------------

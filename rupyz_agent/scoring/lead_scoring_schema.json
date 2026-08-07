@@ -1,0 +1,442 @@
+{
+  "version": "1.0",
+  "description": "rupyz B2B Lead Scoring Schema for FMCG/CPG brands in India. Evaluates leads across four dimensions: fit, pain, reachability, and timing. Max total score is 100.",
+  "max_score": 100,
+
+  "dimensions": {
+
+    "fit_score": {
+      "max": 25,
+      "description": "How well the company matches rupyz's ideal customer profile. Based on industry, size, distribution model, and geography.",
+      "signals": [
+        {
+          "signal": "FMCG / CPG category match",
+          "description": "Company operates in food & beverages, personal care, home care, pharma OTC, agri-inputs, or packaged goods. Confirmed via website, LinkedIn company page, or product catalog.",
+          "points": 5,
+          "detection_method": "keyword",
+          "keywords": ["FMCG", "packaged goods", "food and beverage", "personal care", "home care", "pharma", "agri-inputs", "consumer goods", "CPG", "nutraceuticals", "packaged food", "FMCG brand"]
+        },
+        {
+          "signal": "Distributor-led sales model",
+          "description": "Company sells through a distributor network to retailers (not direct-to-consumer or export-only). Evidence: job posts for 'distributor management', 'trade sales', 'channel sales', website mentions of distributor partnerships.",
+          "points": 5,
+          "detection_method": "keyword",
+          "keywords": ["distributor", "channel partner", "trade sales", "secondary sales", "stockist", "super stockist", "redistribution stockist", "RSM", "ASM", "area sales manager", "regional sales manager", "distributor network", "distribution channel"]
+        },
+        {
+          "signal": "Has a field sales team",
+          "description": "Company employs field sales representatives who visit retail outlets. Evidence: job posts for 'field sales executive', 'sales rep', 'territory manager', or LinkedIn headcount showing 10+ sales employees.",
+          "points": 4,
+          "detection_method": "keyword",
+          "keywords": ["field sales", "sales executive", "territory manager", "beat plan", "outlet visit", "retail coverage", "van sales", "sales representative", "field force", "field rep", "ground team"]
+        },
+        {
+          "signal": "Company revenue ₹10 Cr – ₹500 Cr",
+          "description": "Company size aligns with rupyz's sweet spot — large enough to have distribution complexity, small enough not to have built custom in-house solutions. Inferred from employee count (50–500), funding stage, or public data.",
+          "points": 4,
+          "detection_method": "api",
+          "api_source": "Tracxn / Crunchbase / Tofler / MCA filings",
+          "notes": "Proxy signals: 50–500 employees on LinkedIn, Series A/B funding, or Glassdoor 'mid-size company' tag"
+        },
+        {
+          "signal": "India-based operations with 3+ state presence",
+          "description": "Company has distribution or sales operations in multiple Indian states. Pan-India presence or aggressive regional expansion signals active distribution management need.",
+          "points": 3,
+          "detection_method": "keyword",
+          "keywords": ["pan India", "all India", "nationwide", "North India", "South India", "Maharashtra", "UP", "Rajasthan", "multiple states", "national distribution", "zonal sales", "regional distribution"]
+        },
+        {
+          "signal": "Uses Tally ERP",
+          "description": "Company uses Tally for accounting — the most common ERP in Indian SME FMCG. Strong fit signal because rupyz's Tally integration is a core differentiator.",
+          "points": 3,
+          "detection_method": "keyword",
+          "keywords": ["Tally", "Tally ERP", "Tally Prime", "Tally.ERP 9", "Tally accounting", "Tally-integrated"]
+        },
+        {
+          "signal": "Retailer network of 1,000+ outlets",
+          "description": "Company sells to a significant number of retail outlets, suggesting a retail coverage management need. Evidence from website claims, press releases, or investor materials.",
+          "points": 1,
+          "detection_method": "keyword",
+          "keywords": ["1000+ retailers", "retail network", "retailer base", "retail touchpoints", "retail outlets", "kirana stores", "modern trade", "general trade"]
+        }
+      ]
+    },
+
+    "pain_score": {
+      "max": 25,
+      "description": "How actively the company is experiencing the operational pain points rupyz solves. Higher scores indicate visible, current pain that rupyz can address immediately.",
+      "signals": [
+        {
+          "signal": "WhatsApp or phone-based order management mentioned",
+          "description": "Company or employee publicly describes using WhatsApp or phone calls for distributor/retailer order management. Strongest pain signal — indicates manual, chaotic order flow.",
+          "points": 6,
+          "detection_method": "keyword",
+          "keywords": ["WhatsApp orders", "orders on WhatsApp", "phone orders", "manual order", "order on call", "order tracking", "Excel order", "order management", "distributor ordering"]
+        },
+        {
+          "signal": "Hiring for distribution or channel operations roles",
+          "description": "Active job posts for distribution manager, channel operations, trade operations, or DMS roles suggest active distribution management pain and growth in the distribution layer.",
+          "points": 5,
+          "detection_method": "api",
+          "api_source": "LinkedIn Jobs / Naukri / Indeed India",
+          "keywords": ["distribution manager", "channel operations", "DMS", "distributor management", "trade operations", "secondary sales manager", "channel sales manager", "distribution head", "stockist management"]
+        },
+        {
+          "signal": "Hiring field sales reps (10+ open roles)",
+          "description": "Multiple open field sales positions indicate a scaling field team — exactly when a field sales automation platform becomes critical. Without a tool, scaling increases manual reporting chaos.",
+          "points": 4,
+          "detection_method": "api",
+          "api_source": "LinkedIn Jobs / Naukri",
+          "keywords": ["field sales executive", "sales representative", "territory sales officer", "area sales executive", "sales officer", "field force", "sales trainee", "van salesman"]
+        },
+        {
+          "signal": "Manual MIS or reporting pain language",
+          "description": "Employees or company describe manual MIS reports, Excel-based reporting, or lack of real-time data in reviews, posts, or job descriptions. Indicates analytics maturity gap rupyz can fill.",
+          "points": 4,
+          "detection_method": "keyword",
+          "keywords": ["MIS report", "manual reporting", "Excel MIS", "daily report", "sales report", "weekly report", "data compilation", "data entry", "manual data", "Google Sheets", "Excel tracking"]
+        },
+        {
+          "signal": "No current DMS or field sales tool detected",
+          "description": "Company does not mention any known DMS or field sales platforms (Salesforce, SAP, Bizom, Channelplay, Spotio, Fieldez, etc.) in job posts, LinkedIn, or website. Absence of competitor tool = greenfield opportunity.",
+          "points": 3,
+          "detection_method": "keyword",
+          "negative_keywords": ["Salesforce", "SAP S/4", "Bizom", "Channelplay", "Spotio", "Fieldez", "Dista", "Meritto", "StoreHippo", "FieldSense", "TrackStar"],
+          "notes": "Assign points only if none of the negative keywords are detected across job posts, LinkedIn, and website"
+        },
+        {
+          "signal": "Glassdoor/employee review mentions operational chaos",
+          "description": "Glassdoor or LinkedIn reviews by current/former employees mention poor processes, lack of tools, or manual work in sales/distribution operations.",
+          "points": 2,
+          "detection_method": "manual",
+          "keywords": ["no systems", "manual work", "Excel only", "outdated processes", "no technology", "everything on WhatsApp", "old school processes", "no CRM", "no automation"]
+        },
+        {
+          "signal": "Recent distributor expansion or new market entry",
+          "description": "Press release, LinkedIn post, or news article announces new distributor appointment, market expansion, or new geography entry — signaling upcoming distribution scaling pain.",
+          "points": 1,
+          "detection_method": "keyword",
+          "keywords": ["new distributor", "expanding distribution", "new market", "entering new state", "distribution expansion", "appoints distributor", "new launch", "pan-India launch", "expanding footprint"]
+        }
+      ]
+    },
+
+    "reachability_score": {
+      "max": 25,
+      "description": "How accessible and contactable the decision-maker is through digital channels. Includes LinkedIn presence, email availability, and engagement signals.",
+      "signals": [
+        {
+          "signal": "Decision-maker LinkedIn profile found and active",
+          "description": "The target persona (founder, VP Sales, CFO, etc.) has a LinkedIn profile with recent activity (posted or engaged within 90 days). Active profiles are significantly more likely to respond to outreach.",
+          "points": 6,
+          "detection_method": "api",
+          "api_source": "LinkedIn Sales Navigator / Apollo",
+          "notes": "Active = posted, commented, or liked something in the last 90 days"
+        },
+        {
+          "signal": "Verified work email found",
+          "description": "Target's business email address is available and verified via enrichment tool. Email outreach has 3–5x higher reply rate than LinkedIn for cold outreach.",
+          "points": 6,
+          "detection_method": "api",
+          "api_source": "Apollo.io / Hunter.io / Snov.io"
+        },
+        {
+          "signal": "Founder or decision-maker posts on LinkedIn regularly",
+          "description": "Target persona posts original content on LinkedIn (not just reshares) at least 2x per month. Indicates receptiveness to professional networking and thought leadership outreach.",
+          "points": 4,
+          "detection_method": "api",
+          "api_source": "LinkedIn Sales Navigator",
+          "notes": "Use personalization hook: reference a specific post"
+        },
+        {
+          "signal": "Company LinkedIn page active",
+          "description": "Company posts on LinkedIn at least monthly. Signals the brand is digitally present and the team monitors LinkedIn engagement.",
+          "points": 3,
+          "detection_method": "api",
+          "api_source": "LinkedIn Company Page"
+        },
+        {
+          "signal": "WhatsApp number available (for warm/opted-in leads)",
+          "description": "Target's mobile/WhatsApp number is available through enrichment, business card exchange at event, or inbound form fill. Only usable if the lead is warm or opted-in.",
+          "points": 2,
+          "detection_method": "manual",
+          "notes": "Never use for cold outreach. Mark as opted-in before triggering WhatsApp sequence."
+        },
+        {
+          "signal": "Inbound signal — visited website, downloaded content, or form fill",
+          "description": "Lead has shown inbound intent — visited rupyz.com, downloaded a case study, or filled a contact form. Highest-intent reachability signal.",
+          "points": 4,
+          "detection_method": "api",
+          "api_source": "HubSpot / Clearbit Reveal / Google Analytics",
+          "notes": "Assign automatically based on CRM/marketing automation trigger"
+        }
+      ]
+    },
+
+    "timing_score": {
+      "max": 25,
+      "description": "Whether the company is in a buying window right now — triggered by events, growth signals, or seasonal factors that increase urgency.",
+      "signals": [
+        {
+          "signal": "Recent funding round (Series A, B, or growth equity)",
+          "description": "Company announced funding in the last 12 months. Funded companies are actively investing in operations and technology to deploy capital efficiently.",
+          "points": 8,
+          "detection_method": "api",
+          "api_source": "Tracxn / Crunchbase / Inc42 / VCCircle",
+          "keywords": ["raised funding", "Series A", "Series B", "seed funding", "raised capital", "funding round", "investment"]
+        },
+        {
+          "signal": "Hiring surge (5+ open roles in past 30 days)",
+          "description": "Company is in active hiring mode — especially in sales, distribution, or operations. Scaling headcount without tools increases pain exponentially.",
+          "points": 5,
+          "detection_method": "api",
+          "api_source": "LinkedIn Jobs / Naukri / Indeed India",
+          "notes": "Threshold: 5+ net new open roles in sales/ops/distribution in the last 30 days"
+        },
+        {
+          "signal": "New product launch or SKU expansion announced",
+          "description": "Company announced a new product line, SKU, or brand extension. New launches require rapid distributor and retailer communication — a direct rupyz use case.",
+          "points": 4,
+          "detection_method": "keyword",
+          "keywords": ["new product launch", "launching", "new SKU", "new range", "product expansion", "introducing", "now available", "product line extension", "new variant"]
+        },
+        {
+          "signal": "Seasonal peak preparation (pre-Diwali, pre-summer, pre-harvest)",
+          "description": "Company is in a pre-peak season window (Oct–Nov for Diwali, Feb–Mar for summer FMCG, June–July for Kharif agri-inputs). Decision-makers are most receptive to efficiency tools 4–8 weeks before peak.",
+          "points": 3,
+          "detection_method": "manual",
+          "notes": "Set time-based trigger in CRM for September (Diwali prep), January (Q4 close + summer prep), May (monsoon/Kharif prep)"
+        },
+        {
+          "signal": "Leadership change — new CEO, CSO, CFO, or CTO hired",
+          "description": "New leadership in a relevant function is one of the highest-probability buying triggers. New leaders evaluate existing tools and are more open to change in the first 90 days.",
+          "points": 4,
+          "detection_method": "api",
+          "api_source": "LinkedIn / company press releases",
+          "keywords": ["joins as CEO", "appointed CFO", "new VP Sales", "head of sales", "joins as CTO", "new hire announcement", "pleased to welcome", "new leadership"]
+        },
+        {
+          "signal": "Competitor brand in the same category goes live on rupyz",
+          "description": "A direct competitor of the lead's brand has recently onboarded rupyz (check internal customer list). Competitive pressure is a proven buying trigger in FMCG.",
+          "points": 1,
+          "detection_method": "manual",
+          "notes": "Cross-reference with rupyz internal customer list by category. Use carefully — do not disclose customer names without consent."
+        }
+      ]
+    }
+
+  },
+
+  "thresholds": {
+    "hot": {
+      "min_score": 80,
+      "description": "Immediate priority. Assign to AE, initiate outreach within 24 hours. Use highest-personalization templates with trigger event hook.",
+      "recommended_action": "AE-led outreach, call within 24 hours, prioritize demo scheduling"
+    },
+    "warm": {
+      "min_score": 60,
+      "description": "High potential but may need nurturing. Initiate 21-day sequence. Monitor for trigger events to upgrade to Hot.",
+      "recommended_action": "Enroll in 21-day automated sequence, SDR-led outreach, alert AE if score increases"
+    },
+    "cool": {
+      "min_score": 40,
+      "description": "Marginal fit or low urgency. Add to long-term nurture list. Re-score quarterly or when trigger event detected.",
+      "recommended_action": "Monthly newsletter, quarterly re-score, trigger-based outreach only"
+    },
+    "cold": {
+      "min_score": 0,
+      "description": "Below threshold for active outreach. Park in database. Re-evaluate if trigger events detected.",
+      "recommended_action": "No active outreach. Re-score if inbound signal, funding, or hiring surge detected."
+    },
+    "disqualify": {
+      "min_score": -1,
+      "description": "Disqualification signals present. Remove from active pipeline.",
+      "recommended_action": "Archive. Do not contact. Note disqualification reason in CRM."
+    }
+  },
+
+  "icp_categories": [
+    {
+      "category": "packaged_food_beverages",
+      "examples": ["biscuits", "snacks", "namkeen", "dairy", "packaged water", "juices", "instant noodles", "spices", "edible oil", "rice and flour", "health drinks"],
+      "fit_modifier": 1.0,
+      "notes": "Core ICP. Highest density of distributor-led sales models in India. Strong Tally penetration."
+    },
+    {
+      "category": "personal_care",
+      "examples": ["shampoo", "soap", "skincare", "hair oil", "deodorant", "cosmetics", "men's grooming", "feminine hygiene"],
+      "fit_modifier": 1.0,
+      "notes": "Core ICP. Mix of modern trade and general trade distribution. Strong retailer ordering use case."
+    },
+    {
+      "category": "home_care",
+      "examples": ["detergent", "dishwash", "floor cleaner", "insecticides", "air freshener", "toilet cleaner"],
+      "fit_modifier": 0.9,
+      "notes": "Strong fit. Similar distribution model to personal care. High distributor density."
+    },
+    {
+      "category": "pharma_otc",
+      "examples": ["OTC medicines", "health supplements", "vitamins", "Ayurvedic products", "nutraceuticals"],
+      "fit_modifier": 0.85,
+      "notes": "Good fit for OTC and Ayurvedic. Regulated pharma (Rx) has different channel dynamics — lower priority."
+    },
+    {
+      "category": "agri_inputs",
+      "examples": ["fertilizers", "pesticides", "seeds", "crop protection", "animal feed", "veterinary products"],
+      "fit_modifier": 0.85,
+      "notes": "Good fit. Strong seasonal demand patterns. Distributor-to-dealer-to-farmer model maps well to rupyz."
+    },
+    {
+      "category": "specialty_foods",
+      "examples": ["organic foods", "health foods", "ethnic snacks", "protein bars", "plant-based products"],
+      "fit_modifier": 0.75,
+      "notes": "Secondary ICP. Often smaller brands with fewer distributors. Useful for early outreach if funded."
+    }
+  ],
+
+  "disqualification_signals": [
+    {
+      "signal": "Pure D2C brand with no distributor network",
+      "description": "Company sells exclusively direct-to-consumer (Amazon, Flipkart, own website) with no traditional distributor or retailer channel.",
+      "detection_keywords": ["D2C", "direct to consumer", "online only", "e-commerce only", "Amazon seller", "DTC brand"],
+      "action": "Disqualify"
+    },
+    {
+      "signal": "Export-only business",
+      "description": "Company's primary revenue is from international exports with no domestic distribution in India.",
+      "detection_keywords": ["export house", "export only", "international markets", "USA market", "UK market", "export FMCG", "global distribution"],
+      "action": "Disqualify"
+    },
+    {
+      "signal": "Already on enterprise DMS platform",
+      "description": "Company is confirmed to use a comprehensive enterprise DMS (Salesforce Consumer Goods Cloud, SAP S/4 HANA, Bizom Enterprise) that covers the same use cases as rupyz.",
+      "detection_keywords": ["Salesforce Consumer Goods", "SAP S/4", "SAP DMS", "Bizom Enterprise", "Channelplay", "Dista"],
+      "action": "Disqualify — revisit in 18 months or if contract renewal signal detected"
+    },
+    {
+      "signal": "Company size below 10 employees",
+      "description": "Too small to have a meaningful distribution layer or afford a SaaS platform. No addressable distribution management problem.",
+      "detection_method": "api",
+      "api_source": "LinkedIn headcount",
+      "action": "Disqualify — move to watch list, re-evaluate at 30+ employees"
+    },
+    {
+      "signal": "Company size above 2,000 employees",
+      "description": "Large enterprise likely has custom-built or SAP/Salesforce enterprise distribution management. rupyz is not competitive at this scale without custom enterprise engagement.",
+      "detection_method": "api",
+      "action": "Disqualify — flag for enterprise track if strategic"
+    },
+    {
+      "signal": "Services or B2B industrial company",
+      "description": "Company is a service business or sells industrial B2B goods without a traditional FMCG-style distribution chain.",
+      "detection_keywords": ["IT services", "consulting", "B2B services", "industrial equipment", "machinery", "software", "SaaS"],
+      "action": "Disqualify"
+    },
+    {
+      "signal": "Negative press or financial distress",
+      "description": "Company has recent news of major layoffs, insolvency proceedings, closure, or regulatory action.",
+      "detection_keywords": ["insolvency", "NCLT", "shutdown", "closed down", "massive layoffs", "company closing", "financial crisis"],
+      "action": "Disqualify — remove from active pipeline"
+    }
+  ],
+
+  "persona_mapping": {
+    "company_size_1_50": {
+      "primary_persona": "founder_ceo",
+      "secondary_persona": null,
+      "outreach_note": "Founder is typically the sole decision-maker and buyer. Skip operations/finance personas unless inbound signal from them. Use Founder email templates and 30-second founder cold call script.",
+      "sequence": "21-day standard"
+    },
+    "company_size_51_200": {
+      "primary_persona": "founder_ceo",
+      "secondary_persona": "vp_sales",
+      "outreach_note": "Multi-thread: reach founder for strategic buy-in and VP Sales as operational champion. Both can independently drive the decision. Start with founder, introduce VP Sales by Day 5.",
+      "sequence": "21-day standard, parallel threads"
+    },
+    "company_size_201_500": {
+      "primary_persona": "vp_sales",
+      "secondary_persona": "distribution_ops_head",
+      "influencer_persona": "cfo",
+      "outreach_note": "Founder is less accessible. VP Sales or Operations Head is the internal champion. CFO will need to approve. Multi-thread all three. Start with VP Sales, loop in Ops Head by Day 7, send CFO ROI note by Day 10.",
+      "sequence": "21-day multi-thread"
+    },
+    "company_size_501_1000": {
+      "primary_persona": "distribution_ops_head",
+      "secondary_persona": "digital_it_lead",
+      "influencer_persona": "cfo",
+      "approver_persona": "vp_sales",
+      "outreach_note": "Enterprise-adjacent. Distribution Ops Head or IT Lead typically drives evaluation. Formal procurement process likely. Support RFP/RFI if needed. Expect 60–90 day sales cycle.",
+      "sequence": "Extended 45-day sequence, formal proposal likely required"
+    }
+  },
+
+  "scoring_rules": {
+    "minimum_fit_score_for_outreach": 10,
+    "minimum_total_for_sequence_enrollment": 40,
+    "auto_upgrade_to_hot_on": [
+      "inbound_form_fill",
+      "funding_announcement",
+      "leadership_change_in_target_persona_role"
+    ],
+    "auto_disqualify_on": [
+      "enterprise_dms_confirmed",
+      "pure_d2c_confirmed",
+      "financial_distress_detected"
+    ],
+    "rescore_frequency_days": 30,
+    "rescore_triggers": [
+      "new_job_post_detected",
+      "funding_news_detected",
+      "linkedin_activity_from_persona",
+      "inbound_website_visit",
+      "competitor_in_category_joined_rupyz"
+    ]
+  },
+
+  "scoring_example": {
+    "company": "Example FMCG Brand Pvt Ltd",
+    "fit_score": {
+      "FMCG_category_match": 5,
+      "distributor_led_model": 5,
+      "has_field_sales_team": 4,
+      "revenue_in_range": 4,
+      "india_multistate": 3,
+      "uses_tally": 3,
+      "retailer_network_1000_plus": 1,
+      "total": 25
+    },
+    "pain_score": {
+      "whatsapp_order_management": 6,
+      "hiring_distribution_roles": 5,
+      "hiring_field_sales": 4,
+      "manual_MIS_language": 4,
+      "no_DMS_detected": 3,
+      "glassdoor_ops_chaos": 0,
+      "distributor_expansion_news": 1,
+      "total": 23
+    },
+    "reachability_score": {
+      "linkedin_profile_active": 6,
+      "verified_email": 6,
+      "persona_posts_regularly": 4,
+      "company_page_active": 3,
+      "whatsapp_available": 0,
+      "inbound_signal": 0,
+      "total": 19
+    },
+    "timing_score": {
+      "recent_funding": 8,
+      "hiring_surge": 5,
+      "new_product_launch": 0,
+      "seasonal_peak_prep": 0,
+      "leadership_change": 0,
+      "competitor_on_rupyz": 1,
+      "total": 14
+    },
+    "total_score": 81,
+    "classification": "hot",
+    "recommended_action": "Assign to AE immediately. Initiate outreach within 24 hours. Use funding trigger email (1E) as first touch. Multi-thread Founder + VP Sales.",
+    "assigned_persona": "founder_ceo",
+    "sequence": "21-day standard"
+  }
+}

@@ -1,0 +1,1906 @@
+{
+  "name": "Rupyz AI Outreach Automation Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "node-trigger-manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 * * *"
+            }
+          ]
+        }
+      },
+      "id": "node-trigger-schedule",
+      "name": "Daily Schedule (9 AM IST)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 460],
+      "notes": "Cron 0 3 * * * = 9 AM IST (UTC+5:30). Adjust if server is in a different timezone."
+    },
+    {
+      "parameters": {
+        "mode": "chooseBranch",
+        "output": "input1"
+      },
+      "id": "node-merge-triggers",
+      "name": "Merge Triggers",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [460, 380]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $vars.RUPYZ_CLIENT_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Client List",
+          "mode": "name"
+        },
+        "filtersUI": {},
+        "options": {
+          "firstRowIsHeader": true
+        }
+      },
+      "id": "node-read-client-csv",
+      "name": "NODE 1 - Read Client List",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [700, 380],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "CRED_GOOGLE_SHEETS",
+          "name": "Google Sheets (rupyz)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "model": "gpt-4o",
+          "temperature": 0.2,
+          "response_format": { "type": "json_object" },
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are a B2B market analyst specializing in FMCG/CPG distribution in India. Analyze the provided client list and return a structured ICP (Ideal Customer Profile) in JSON format. Return ONLY valid JSON with these keys: top_categories (array of strings), pain_signals (array of strings describing common pain points), company_size_range (object with min and max employee counts), decision_maker_titles (array of job titles), geo_focus (array of Indian states/regions), avg_distributor_count (number). Base your analysis on patterns in the client data provided."
+            },
+            {
+              "role": "user",
+              "content": "=Analyze this client list for rupyz (B2B SaaS for FMCG/CPG field sales automation, distribution management, B2B e-commerce): {{ JSON.stringify($json) }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "node-icp-extraction",
+      "name": "NODE 2 - ICP Extraction (OpenAI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 380],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CRED_OPENAI",
+          "name": "OpenAI API Key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse OpenAI ICP response and prepare for Brand Discovery\nconst openaiResponse = $input.first().json;\nconst icpRaw = openaiResponse.choices[0].message.content;\nlet icp;\ntry {\n  icp = JSON.parse(icpRaw);\n} catch(e) {\n  icp = {\n    top_categories: [\"FMCG\", \"CPG\", \"Food & Beverage\", \"Personal Care\"],\n    pain_signals: [\"manual order tracking\", \"distributor visibility\", \"field sales inefficiency\"],\n    company_size_range: { min: 50, max: 5000 },\n    decision_maker_titles: [\"CEO\", \"VP Sales\", \"National Sales Manager\", \"Distribution Head\"],\n    geo_focus: [\"Maharashtra\", \"Karnataka\", \"Delhi NCR\", \"Gujarat\", \"Tamil Nadu\"],\n    avg_distributor_count: 50\n  };\n}\n\n// Store ICP in workflow variables for downstream nodes\nconst items = [];\nfor (const category of icp.top_categories) {\n  items.push({\n    json: {\n      icp,\n      current_category: category,\n      search_queries: [\n        `${category} brand distributor network India site:linkedin.com/company`,\n        `${category} FMCG brand field sales team India`,\n        `${category} brand manufacturer distributor India`\n      ]\n    }\n  });\n}\nreturn items;"
+      },
+      "id": "node-icp-parse",
+      "name": "Parse ICP & Build Search Queries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1180, 380]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://serpapi.com/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.search_queries[0] }}"
+            },
+            {
+              "name": "api_key",
+              "value": "={{ $vars.SERPAPI_KEY }}"
+            },
+            {
+              "name": "engine",
+              "value": "google"
+            },
+            {
+              "name": "num",
+              "value": "10"
+            },
+            {
+              "name": "gl",
+              "value": "in"
+            },
+            {
+              "name": "hl",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-serp-linkedin",
+      "name": "NODE 3a - SerpAPI LinkedIn Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1420, 240],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://serpapi.com/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.search_queries[1] }}"
+            },
+            {
+              "name": "api_key",
+              "value": "={{ $vars.SERPAPI_KEY }}"
+            },
+            {
+              "name": "engine",
+              "value": "google"
+            },
+            {
+              "name": "num",
+              "value": "10"
+            },
+            {
+              "name": "gl",
+              "value": "in"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-serp-fmcg",
+      "name": "NODE 3b - SerpAPI FMCG Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1420, 380],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://serpapi.com/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.search_queries[2] }} site:indiamart.com"
+            },
+            {
+              "name": "api_key",
+              "value": "={{ $vars.SERPAPI_KEY }}"
+            },
+            {
+              "name": "engine",
+              "value": "google"
+            },
+            {
+              "name": "num",
+              "value": "10"
+            },
+            {
+              "name": "gl",
+              "value": "in"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-serp-indiamart",
+      "name": "NODE 3c - IndiaMART Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1420, 520],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "mergeByPosition",
+        "options": {}
+      },
+      "id": "node-merge-serp",
+      "name": "Merge SERP Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1660, 380]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse all SERP results and deduplicate companies\nconst allItems = $input.all();\nconst seenDomains = new Set();\nconst seenCompanies = new Set();\nconst companies = [];\n\nfor (const item of allItems) {\n  const data = item.json;\n  const results = data.organic_results || [];\n  \n  for (const result of results) {\n    const url = result.link || '';\n    const title = result.title || '';\n    const snippet = result.snippet || '';\n    \n    // Extract domain for deduplication\n    let domain = '';\n    try {\n      domain = new URL(url).hostname.replace('www.', '');\n    } catch(e) {\n      domain = url.split('/')[2] || '';\n    }\n    \n    // Skip if already seen\n    if (seenDomains.has(domain) && domain !== '') continue;\n    seenDomains.add(domain);\n    \n    // Extract LinkedIn company URL if present\n    const linkedinMatch = url.match(/linkedin\\.com\\/company\\/([^/]+)/);\n    const linkedinSlug = linkedinMatch ? linkedinMatch[1] : null;\n    const linkedinUrl = linkedinSlug ? `https://www.linkedin.com/company/${linkedinSlug}` : null;\n    \n    // Extract company name from title\n    let companyName = title.replace(/ - LinkedIn$/, '').replace(/ \\| LinkedIn$/, '').replace(/ on LinkedIn$/, '').split(' - ')[0].trim();\n    \n    if (seenCompanies.has(companyName.toLowerCase())) continue;\n    seenCompanies.add(companyName.toLowerCase());\n    \n    if (companyName.length > 3) {\n      companies.push({\n        company_name: companyName,\n        source_url: url,\n        domain: domain,\n        linkedin_url: linkedinUrl,\n        snippet: snippet,\n        discovery_category: item.json.current_category || 'FMCG',\n        icp: item.json.icp || {}\n      });\n    }\n  }\n}\n\nreturn companies.map(c => ({ json: c }));"
+      },
+      "id": "node-deduplicate",
+      "name": "Parse & Deduplicate Companies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1900, 380]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://{{ $json.domain }}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": true,
+              "maxRedirects": 3
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": false
+            }
+          }
+        }
+      },
+      "id": "node-fetch-website",
+      "name": "NODE 4a - Fetch Company Website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2140, 240],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract readable text from HTML\nconst html = $input.first().json?.body || $input.first().json || '';\nconst htmlStr = typeof html === 'string' ? html : JSON.stringify(html);\n\n// Strip HTML tags and extract meaningful text\nconst text = htmlStr\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, '')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, '')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/g, ' ')\n  .replace(/&amp;/g, '&')\n  .replace(/&lt;/g, '<')\n  .replace(/&gt;/g, '>')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, 3000); // Limit for OpenAI token budget\n\nconst prevData = $('NODE 4a - Fetch Company Website').first().json;\n\nreturn [{\n  json: {\n    ...($('Parse & Deduplicate Companies').first().json),\n    website_text: text\n  }\n}];"
+      },
+      "id": "node-extract-text",
+      "name": "NODE 4b - Extract Website Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2140, 380]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "model": "gpt-4o-mini",
+          "temperature": 0.1,
+          "response_format": { "type": "json_object" },
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are a B2B sales intelligence analyst. Given a company's website text, detect signals that indicate they need field sales automation, distribution management software, or B2B e-commerce solutions. Return JSON with: detected_pain_signals (array of strings), industry (string), estimated_scale (small/mid/large), has_distribution_network (boolean), has_field_sales_team (boolean), fit_score (0-100), reasoning (string, max 100 words)."
+            },
+            {
+              "role": "user",
+              "content": "=Company: {{ $json.company_name }}\nWebsite text: {{ $json.website_text }}\n\nAnalyze for pain signals relevant to rupyz (field sales automation, B2B e-commerce, distribution management for FMCG/CPG India)."
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-pain-signals",
+      "name": "NODE 4c - Detect Pain Signals (OpenAI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2380, 240],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CRED_OPENAI",
+          "name": "OpenAI API Key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://serpapi.com/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.company_name }} sales head OR founder OR distribution manager site:linkedin.com/in"
+            },
+            {
+              "name": "api_key",
+              "value": "={{ $vars.SERPAPI_KEY }}"
+            },
+            {
+              "name": "engine",
+              "value": "google"
+            },
+            {
+              "name": "num",
+              "value": "5"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "node-linkedin-contacts",
+      "name": "NODE 4d - LinkedIn Contact Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2380, 380],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.hunter.io/v2/domain-search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "domain",
+              "value": "={{ $json.domain }}"
+            },
+            {
+              "name": "api_key",
+              "value": "={{ $vars.HUNTER_API_KEY }}"
+            },
+            {
+              "name": "limit",
+              "value": "5"
+            },
+            {
+              "name": "type",
+              "value": "personal"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "node-hunter-email",
+      "name": "NODE 4e - Hunter.io Email Finder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2380, 520],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Aggregate all enrichment data and calculate composite score\nconst companyData = $('Parse & Deduplicate Companies').first().json;\nconst websiteText = $('NODE 4b - Extract Website Text').first().json?.website_text || '';\n\n// Pain signals from OpenAI\nlet painAnalysis = {};\ntry {\n  const painRaw = $('NODE 4c - Detect Pain Signals (OpenAI)').first().json;\n  const content = painRaw?.choices?.[0]?.message?.content || '{}';\n  painAnalysis = JSON.parse(content);\n} catch(e) {\n  painAnalysis = { fit_score: 30, detected_pain_signals: [], has_distribution_network: false, has_field_sales_team: false };\n}\n\n// LinkedIn contacts\nlet linkedinContacts = [];\ntry {\n  const serpResults = $('NODE 4d - LinkedIn Contact Search').first().json;\n  const results = serpResults?.organic_results || [];\n  linkedinContacts = results.slice(0, 3).map(r => ({\n    name: r.title?.split(' - ')[0]?.trim() || 'Unknown',\n    title: r.title?.split(' - ')[1]?.trim() || '',\n    linkedin_url: r.link || ''\n  }));\n} catch(e) {}\n\n// Hunter.io emails\nlet emails = [];\ntry {\n  const hunterData = $('NODE 4e - Hunter.io Email Finder').first().json;\n  emails = (hunterData?.data?.emails || []).slice(0, 3).map(e => ({\n    email: e.value,\n    first_name: e.first_name,\n    last_name: e.last_name,\n    position: e.position,\n    confidence: e.confidence\n  }));\n} catch(e) {}\n\n// Calculate composite score (max 100)\nconst fitScore = Math.min(painAnalysis.fit_score || 0, 40); // Max 40 pts\nconst painScore = Math.min((painAnalysis.detected_pain_signals?.length || 0) * 5, 20); // Max 20 pts\nconst reachabilityScore = Math.min((emails.length * 5) + (linkedinContacts.length * 3), 20); // Max 20 pts\nconst hasDistrib = painAnalysis.has_distribution_network ? 10 : 0;\nconst hasSales = painAnalysis.has_field_sales_team ? 10 : 0;\nconst totalScore = fitScore + painScore + reachabilityScore + hasDistrib + hasSales;\n\nreturn [{\n  json: {\n    ...companyData,\n    pain_analysis: painAnalysis,\n    linkedin_contacts: linkedinContacts,\n    emails: emails,\n    scoring: {\n      fit_score: fitScore,\n      pain_score: painScore,\n      reachability_score: reachabilityScore,\n      has_distribution_bonus: hasDistrib,\n      has_sales_team_bonus: hasSales,\n      total_score: totalScore\n    },\n    enriched_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "node-score-aggregate",
+      "name": "NODE 4f - Aggregate Scores",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2620, 380]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-score-filter",
+              "leftValue": "={{ $json.scoring.total_score }}",
+              "rightValue": 60,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-score-filter",
+      "name": "NODE 5 - Score Filter (>= 60)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2860, 380]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build persona-specific context for personalization\nconst lead = $input.first().json;\nconst personas = ['founder', 'sales_head', 'dist_head', 'finance', 'digital'];\n\nconst personaContextMap = {\n  founder: {\n    title: 'Founder / CEO',\n    pain_focus: 'scaling distribution without proportionally scaling headcount, real-time visibility into field sales ROI',\n    value_hook: 'rupyz gives you complete distribution intelligence — know which distributor is underperforming, which SKU is stuck, and which territory is untapped, all from your phone.'\n  },\n  sales_head: {\n    title: 'VP Sales / National Sales Manager / Sales Head',\n    pain_focus: 'daily sales reports, beat planning efficiency, retailer coverage gaps, order leakage from distributors',\n    value_hook: 'rupyz automates beat scheduling, real-time order capture, and distributor secondary sales reporting — your team spends more time selling, less time reporting.'\n  },\n  dist_head: {\n    title: 'Distribution Head / Supply Chain Manager',\n    pain_focus: 'distributor claims, scheme management, stock-in-transit visibility, returns reconciliation',\n    value_hook: \"rupyz's distributor app gives real-time secondary sales data, automated claims processing, and digital scheme management — cutting dispute resolution time by 60%.\"\n  },\n  finance: {\n    title: 'CFO / Finance Head',\n    pain_focus: 'distributor credit control, outstanding reconciliation, deduction management, scheme payout accuracy',\n    value_hook: 'rupyz reduces distributor outstanding by 30% through automated credit alerts, digital invoicing, and real-time ledger reconciliation.'\n  },\n  digital: {\n    title: 'Digital / IT Head / CTO',\n    pain_focus: 'integrating field sales data with ERP/SAP, API availability, mobile-first architecture',\n    value_hook: 'rupyz integrates with SAP, Tally, and leading ERPs via API. Mobile-first, offline-capable, and deployed in under 2 weeks.'\n  }\n};\n\n// Create one item per persona\nreturn personas.map(persona => ({\n  json: {\n    ...lead,\n    current_persona: persona,\n    persona_context: personaContextMap[persona]\n  }\n}));"
+      },
+      "id": "node-persona-prep",
+      "name": "Prepare Persona Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3100, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "model": "gpt-4o",
+          "temperature": 0.7,
+          "response_format": { "type": "json_object" },
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are a top B2B SaaS sales copywriter in India, specializing in FMCG/CPG outreach. Write hyper-personalized, concise outreach messages for rupyz — a B2B SaaS platform for field sales automation, B2B e-commerce, and distribution management, used by 200+ FMCG brands in India.\n\nReturn a JSON object with these keys:\n- email_subject (string, max 60 chars, no spam words)\n- email_body (string, max 200 words, plain text, conversational, end with soft CTA)\n- linkedin_connection_note (string, max 300 chars)\n- linkedin_followup_message (string, max 500 chars, after connection accepted)\n- whatsapp_message (string, max 160 chars, casual but professional)\n- voice_call_script (string, max 150 words, opening 30-second pitch)\n\nRules: No generic templates. Reference specific details about the company. Address the persona's specific pain. Do not mention competitors by name. Use simple English. Do not use exclamation marks excessively."
+            },
+            {
+              "role": "user",
+              "content": "=Write outreach messages for:\n\nCompany: {{ $json.company_name }}\nWebsite: {{ $json.domain }}\nIndustry: {{ $json.pain_analysis.industry }}\nDiscovered in category: {{ $json.discovery_category }}\nDetected pain signals: {{ JSON.stringify($json.pain_analysis.detected_pain_signals) }}\nHas distribution network: {{ $json.pain_analysis.has_distribution_network }}\nHas field sales team: {{ $json.pain_analysis.has_field_sales_team }}\n\nTarget persona: {{ $json.persona_context.title }}\nPain focus for this persona: {{ $json.persona_context.pain_focus }}\nValue hook: {{ $json.persona_context.value_hook }}\n\nICP context: {{ JSON.stringify($json.icp) }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "node-personalization",
+      "name": "NODE 6 - Personalization (OpenAI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3340, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CRED_OPENAI",
+          "name": "OpenAI API Key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse personalization response and assemble final lead record\nconst lead = $input.first().json;\nconst openaiResp = lead;\n\nlet messages = {};\ntry {\n  const content = $('NODE 6 - Personalization (OpenAI)').first().json?.choices?.[0]?.message?.content || '{}';\n  messages = JSON.parse(content);\n} catch(e) {\n  messages = {\n    email_subject: `Streamline your distribution operations at ${lead.company_name}`,\n    email_body: `Hi,\\n\\nI noticed ${lead.company_name} has a growing distribution network. rupyz helps FMCG brands like yours automate field sales and distributor management.\\n\\nWould you be open to a 15-min call this week?\\n\\nBest,\\nrupyz Team`,\n    linkedin_connection_note: `Hi, I saw ${lead.company_name} is expanding its distribution. I help FMCG brands automate field ops with rupyz. Would love to connect.`,\n    linkedin_followup_message: `Thanks for connecting! Would love to show you how rupyz is helping similar brands improve distributor efficiency by 30%+. Free for a quick call?`,\n    whatsapp_message: `Hi, this is rupyz team. We help FMCG brands like ${lead.company_name} automate field sales & distribution. Can we connect briefly?`,\n    voice_call_script: `Hi, am I speaking with [Name]? This is [Your Name] from rupyz. We work with 200+ FMCG brands in India to automate field sales and distribution. I noticed ${lead.company_name} has a strong distribution network — we help brands like yours get real-time visibility and reduce operational costs by 25-30%. Do you have 2 minutes to hear more?`\n  };\n}\n\nconst enrichedLead = {\n  company_name: lead.company_name,\n  domain: lead.domain,\n  linkedin_url: lead.linkedin_url || '',\n  discovery_category: lead.discovery_category,\n  industry: lead.pain_analysis?.industry || '',\n  total_score: lead.scoring?.total_score || 0,\n  fit_score: lead.scoring?.fit_score || 0,\n  pain_score: lead.scoring?.pain_score || 0,\n  reachability_score: lead.scoring?.reachability_score || 0,\n  detected_pain_signals: (lead.pain_analysis?.detected_pain_signals || []).join('; '),\n  has_distribution_network: lead.pain_analysis?.has_distribution_network || false,\n  has_field_sales_team: lead.pain_analysis?.has_field_sales_team || false,\n  primary_contact_name: lead.emails?.[0]?.first_name ? `${lead.emails[0].first_name} ${lead.emails[0].last_name}` : (lead.linkedin_contacts?.[0]?.name || ''),\n  primary_contact_email: lead.emails?.[0]?.email || '',\n  primary_contact_title: lead.emails?.[0]?.position || (lead.linkedin_contacts?.[0]?.title || ''),\n  linkedin_contacts: JSON.stringify(lead.linkedin_contacts || []),\n  all_emails: JSON.stringify(lead.emails || []),\n  persona: lead.current_persona,\n  email_subject: messages.email_subject || '',\n  email_body: messages.email_body || '',\n  linkedin_connection_note: messages.linkedin_connection_note || '',\n  linkedin_followup_message: messages.linkedin_followup_message || '',\n  whatsapp_message: messages.whatsapp_message || '',\n  voice_call_script: messages.voice_call_script || '',\n  sequence_stage: 'day_1_pending',\n  email_opened: false,\n  replied: false,\n  unsubscribed: false,\n  sequence_active: true,\n  enriched_at: lead.enriched_at || new Date().toISOString(),\n  created_at: new Date().toISOString()\n};\n\nreturn [{ json: enrichedLead }];"
+      },
+      "id": "node-assemble-lead",
+      "name": "Assemble Final Lead Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3580, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $vars.RUPYZ_LEADS_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": ["domain", "persona"],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "node-store-sheets",
+      "name": "NODE 7 - Store in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [3820, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "CRED_GOOGLE_SHEETS",
+          "name": "Google Sheets (rupyz)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-email",
+              "leftValue": "={{ $json.primary_contact_email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            },
+            {
+              "id": "cond-persona-primary",
+              "leftValue": "={{ $json.persona }}",
+              "rightValue": "founder",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "node-email-gate",
+      "name": "Has Email & Is Primary Persona?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [4060, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.primary_contact_email }}",
+        "subject": "={{ $json.email_subject }}",
+        "emailType": "text",
+        "message": "={{ $json.email_body }}",
+        "options": {
+          "appendAttribution": false,
+          "replyTo": "outreach@rupyz.com",
+          "senderName": "rupyz Team"
+        }
+      },
+      "id": "node-send-email",
+      "name": "NODE 8a - Send Day-1 Email (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [4300, 220],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "CRED_GMAIL",
+          "name": "Gmail (rupyz outreach)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 3
+            }
+          ]
+        }
+      },
+      "id": "node-followup-wait",
+      "name": "NODE 8b - Wait 3 Days for Follow-up",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [4540, 220],
+      "webhookId": "rupyz-followup-wait-3d"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate LinkedIn export CSV for semi-manual outreach\nconst leads = $input.all();\nconst csvRows = ['company_name,linkedin_url,contact_name,contact_title,connection_note,followup_message'];\n\nfor (const item of leads) {\n  const lead = item.json;\n  if (lead.linkedin_url) {\n    const row = [\n      `\"${(lead.company_name || '').replace(/\"/g, '\"\"')}\"`,\n      `\"${lead.linkedin_url || ''}\"`,\n      `\"${(lead.primary_contact_name || '').replace(/\"/g, '\"\"')}\"`,\n      `\"${(lead.primary_contact_title || '').replace(/\"/g, '\"\"')}\"`,\n      `\"${(lead.linkedin_connection_note || '').replace(/\"/g, '\"\"')}\"`,\n      `\"${(lead.linkedin_followup_message || '').replace(/\"/g, '\"\"')}\"`\n    ];\n    csvRows.push(row.join(','));\n  }\n}\n\nreturn [{\n  json: {\n    csv_content: csvRows.join('\\n'),\n    total_linkedin_targets: csvRows.length - 1,\n    generated_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "node-linkedin-csv",
+      "name": "NODE 9a - Generate LinkedIn CSV Export",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4300, 400]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/tmp/rupyz_linkedin_targets_{{ $now.format('yyyyMMdd_HHmmss') }}.csv",
+        "dataPropertyName": "csv_content"
+      },
+      "id": "node-write-csv",
+      "name": "Write LinkedIn CSV File",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [4540, 400],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rupyz-linkedin-approve",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-linkedin-webhook",
+      "name": "NODE 9b - LinkedIn Approval Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [4780, 400],
+      "webhookId": "rupyz-linkedin-approve"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"status\": \"received\", \"message\": \"LinkedIn outreach queued\" }"
+      },
+      "id": "node-webhook-response",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [5020, 400]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "sender": "={{ $vars.RUPYZ_OUTREACH_EMAIL }}",
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "id": "node-gmail-trigger",
+      "name": "NODE 10a - Gmail Reply Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [4300, 580],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "CRED_GMAIL",
+          "name": "Gmail (rupyz outreach)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "model": "gpt-4o-mini",
+          "temperature": 0,
+          "response_format": { "type": "json_object" },
+          "messages": [
+            {
+              "role": "system",
+              "content": "Classify this email reply into one of: positive (interested, wants demo, asks for more info), neutral (needs follow-up, vague), negative (not interested, wrong person), ooo (out of office). Return JSON: { \"classification\": \"positive|neutral|negative|ooo\", \"confidence\": 0-1, \"key_signal\": \"one-line reason\", \"suggested_next_step\": \"string\" }"
+            },
+            {
+              "role": "user",
+              "content": "=Email subject: {{ $json.subject }}\nEmail body: {{ $json.text || $json.snippet }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "node-classify-reply",
+      "name": "NODE 10b - Classify Reply (OpenAI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [4540, 580],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CRED_OPENAI",
+          "name": "OpenAI API Key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-positive-reply",
+              "leftValue": "={{ JSON.parse($('NODE 10b - Classify Reply (OpenAI)').first().json.choices[0].message.content).classification }}",
+              "rightValue": "positive",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-reply-router",
+      "name": "NODE 10c - Route by Reply Type",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [4780, 580]
+    },
+    {
+      "parameters": {
+        "channel": "={{ $vars.SLACK_CHANNEL_SALES }}",
+        "text": "=*🔥 HOT LEAD - rupyz Outreach Pipeline*\n\n*Company:* {{ $json.company_name }}\n*Contact:* {{ $json.primary_contact_name }} ({{ $json.primary_contact_title }})\n*Email:* {{ $json.primary_contact_email }}\n*Score:* {{ $json.total_score }}/100\n\n*Pain Signals:* {{ $json.detected_pain_signals }}\n\n*Reply Classification:* Positive ✅\n*Suggested Next Step:* {{ $json.suggested_next_step }}\n\n*Book a Demo:* https://calendly.com/rupyz/demo\n\nReply to this thread to claim this lead.",
+        "otherOptions": {
+          "mrkdwn": true
+        }
+      },
+      "id": "node-slack-notify",
+      "name": "NODE 11a - Slack Sales Notification",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [5020, 500],
+      "credentials": {
+        "slackApi": {
+          "id": "CRED_SLACK",
+          "name": "Slack (rupyz sales)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "contact",
+        "operation": "upsert",
+        "additionalFields": {
+          "firstname": "={{ $json.primary_contact_name.split(' ')[0] }}",
+          "lastname": "={{ $json.primary_contact_name.split(' ').slice(1).join(' ') }}",
+          "email": "={{ $json.primary_contact_email }}",
+          "company": "={{ $json.company_name }}",
+          "jobtitle": "={{ $json.primary_contact_title }}",
+          "website": "=https://{{ $json.domain }}",
+          "hs_lead_status": "IN_PROGRESS",
+          "lifecyclestage": "salesqualifiedlead"
+        }
+      },
+      "id": "node-hubspot-crm",
+      "name": "NODE 11b - HubSpot CRM Update",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.1,
+      "position": [5020, 620],
+      "credentials": {
+        "hubspotOAuth2Api": {
+          "id": "CRED_HUBSPOT",
+          "name": "HubSpot (rupyz)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.primary_contact_email }}",
+        "subject": "Re: {{ $json.email_subject }}",
+        "emailType": "text",
+        "message": "=Hi {{ $json.primary_contact_name.split(' ')[0] }},\n\nThank you for your response! Our team at rupyz will reach out to you within 24 hours to set up a personalized demo.\n\nIn the meantime, feel free to book a convenient slot directly: https://calendly.com/rupyz/demo\n\nLooking forward to connecting!\n\nBest regards,\nrupyz Team\noutreach@rupyz.com",
+        "options": {
+          "appendAttribution": false,
+          "replyTo": "outreach@rupyz.com",
+          "senderName": "rupyz Team"
+        }
+      },
+      "id": "node-auto-response",
+      "name": "NODE 11c - Auto-Response Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [5020, 740],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "CRED_GMAIL",
+          "name": "Gmail (rupyz outreach)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 7
+            }
+          ]
+        }
+      },
+      "id": "node-whatsapp-wait",
+      "name": "Wait 7 Days for WhatsApp",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [4300, 760],
+      "webhookId": "rupyz-whatsapp-wait-7d"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-email-opened",
+              "leftValue": "={{ $json.email_opened }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            },
+            {
+              "id": "cond-no-reply",
+              "leftValue": "={{ $json.replied }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            },
+            {
+              "id": "cond-not-unsub",
+              "leftValue": "={{ $json.unsubscribed }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-whatsapp-gate",
+      "name": "NODE 12a - Warm Lead Check",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [4540, 760]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://waba.360dialog.io/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "D360-API-KEY",
+              "value": "={{ $vars.DIALOG360_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "to": "={{ $json.whatsapp_number }}",
+          "type": "template",
+          "template": {
+            "namespace": "rupyz_outreach",
+            "name": "warm_followup",
+            "language": {
+              "policy": "deterministic",
+              "code": "en"
+            },
+            "components": [
+              {
+                "type": "body",
+                "parameters": [
+                  {
+                    "type": "text",
+                    "text": "={{ $json.primary_contact_name.split(' ')[0] }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": "={{ $json.company_name }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": "={{ $json.whatsapp_message }}"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "node-whatsapp-send",
+      "name": "NODE 12b - Send WhatsApp (360Dialog)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [4780, 720],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 10
+            }
+          ]
+        }
+      },
+      "id": "node-voice-wait",
+      "name": "Wait 10 Days for Voice Call",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [4300, 920],
+      "webhookId": "rupyz-voice-wait-10d"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-voice-active",
+              "leftValue": "={{ $json.sequence_active }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            },
+            {
+              "id": "cond-voice-no-reply",
+              "leftValue": "={{ $json.replied }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-voice-gate",
+      "name": "NODE 13a - Voice Call Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [4540, 920]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.bland.ai/v1/calls",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $vars.BLAND_AI_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "phone_number": "={{ $json.phone_number }}",
+          "task": "={{ $json.voice_call_script }}",
+          "model": "enhanced",
+          "language": "en-IN",
+          "voice": "nat",
+          "max_duration": 5,
+          "record": true,
+          "wait_for_greeting": true,
+          "amd": true,
+          "from": "={{ $vars.RUPYZ_CALLING_NUMBER }}",
+          "metadata": {
+            "lead_id": "={{ $json.domain }}_{{ $json.persona }}",
+            "company": "={{ $json.company_name }}"
+          },
+          "webhook": "={{ $vars.N8N_WEBHOOK_BASE_URL }}/rupyz-call-outcome"
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-bland-ai-call",
+      "name": "NODE 13b - Bland AI Voice Call",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [4780, 880],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rupyz-call-outcome",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "node-call-outcome-webhook",
+      "name": "NODE 13c - Call Outcome Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [5020, 880],
+      "webhookId": "rupyz-call-outcome"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $vars.RUPYZ_LEADS_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "call_outcome": "={{ $json.body?.outcome || $json.outcome || 'initiated' }}",
+            "call_recording_url": "={{ $json.body?.recording_url || '' }}",
+            "call_duration_seconds": "={{ $json.body?.call_length || 0 }}",
+            "sequence_stage": "day_10_called",
+            "last_updated": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": ["domain", "persona"],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "node-log-call",
+      "name": "NODE 13d - Log Call Outcome",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [5260, 880],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "CRED_GOOGLE_SHEETS",
+          "name": "Google Sheets (rupyz)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sequence Manager: enforce daily limits, track stages, detect unsubscribes\nconst leads = $input.all();\nconst DAILY_LIMIT = 50;\nconst results = [];\nlet contactedToday = 0;\n\nfor (const item of leads) {\n  const lead = item.json;\n  \n  // Check unsubscribe keywords in any reply\n  const unsubscribeSignals = ['unsubscribe', 'remove me', 'stop', 'do not contact', 'opt out', 'not interested', 'please remove'];\n  const replyText = (lead.last_reply_text || '').toLowerCase();\n  const isUnsubscribed = unsubscribeSignals.some(signal => replyText.includes(signal));\n  \n  if (isUnsubscribed) {\n    results.push({\n      json: {\n        ...lead,\n        unsubscribed: true,\n        sequence_active: false,\n        sequence_stage: 'unsubscribed',\n        action: 'stop_sequence'\n      }\n    });\n    continue;\n  }\n  \n  // Enforce daily limit\n  if (lead.sequence_stage === 'day_1_pending' && contactedToday >= DAILY_LIMIT) {\n    results.push({\n      json: {\n        ...lead,\n        action: 'deferred_daily_limit',\n        sequence_stage: 'day_1_pending_deferred'\n      }\n    });\n    continue;\n  }\n  \n  if (lead.sequence_stage === 'day_1_pending') {\n    contactedToday++;\n  }\n  \n  // Determine next stage\n  const stageProgression = {\n    'day_1_pending': 'day_1_sent',\n    'day_1_sent': 'day_3_followup_pending',\n    'day_3_followup_pending': 'day_7_whatsapp_pending',\n    'day_7_whatsapp_pending': 'day_10_call_pending',\n    'day_10_call_pending': 'day_10_called',\n    'day_10_called': 'sequence_complete'\n  };\n  \n  results.push({\n    json: {\n      ...lead,\n      action: 'proceed',\n      daily_count: contactedToday,\n      daily_limit: DAILY_LIMIT\n    }\n  });\n}\n\nreturn results;"
+      },
+      "id": "node-sequence-manager",
+      "name": "NODE 14 - Sequence Manager",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4060, 460]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-proceed",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "proceed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-sequence-gate",
+      "name": "Sequence Gate (Active?)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [4300, 460]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $vars.RUPYZ_LEADS_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sequence_active": false,
+            "unsubscribed": true,
+            "sequence_stage": "unsubscribed",
+            "last_updated": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": ["domain", "persona"],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "node-mark-unsubscribed",
+      "name": "Mark Unsubscribed in Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [4540, 540],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "CRED_GOOGLE_SHEETS",
+          "name": "Google Sheets (rupyz)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {},
+          "conditions": [
+            {
+              "id": "cond-icp-error",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-error-handler",
+      "name": "Error Handler",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1180, 560]
+    },
+    {
+      "parameters": {
+        "channel": "={{ $vars.SLACK_CHANNEL_ERRORS }}",
+        "text": "=*⚠️ rupyz Pipeline Error*\n\nNode: {{ $json.errorSource || 'Unknown' }}\nError: {{ $json.error?.message || JSON.stringify($json.error) }}\nTime: {{ $now.toISO() }}",
+        "otherOptions": {}
+      },
+      "id": "node-error-slack",
+      "name": "Error → Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1420, 640],
+      "credentials": {
+        "slackApi": {
+          "id": "CRED_SLACK",
+          "name": "Slack (rupyz sales)"
+        }
+      },
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Merge Triggers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Schedule (9 AM IST)": {
+      "main": [
+        [
+          {
+            "node": "Merge Triggers",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Triggers": {
+      "main": [
+        [
+          {
+            "node": "NODE 1 - Read Client List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 1 - Read Client List": {
+      "main": [
+        [
+          {
+            "node": "NODE 2 - ICP Extraction (OpenAI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 2 - ICP Extraction (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "Parse ICP & Build Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse ICP & Build Search Queries": {
+      "main": [
+        [
+          {
+            "node": "NODE 3a - SerpAPI LinkedIn Search",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NODE 3b - SerpAPI FMCG Search",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NODE 3c - IndiaMART Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 3a - SerpAPI LinkedIn Search": {
+      "main": [
+        [
+          {
+            "node": "Merge SERP Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 3b - SerpAPI FMCG Search": {
+      "main": [
+        [
+          {
+            "node": "Merge SERP Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "NODE 3c - IndiaMART Search": {
+      "main": [
+        [
+          {
+            "node": "Merge SERP Results",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge SERP Results": {
+      "main": [
+        [
+          {
+            "node": "Parse & Deduplicate Companies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Deduplicate Companies": {
+      "main": [
+        [
+          {
+            "node": "NODE 4a - Fetch Company Website",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NODE 4b - Extract Website Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 4a - Fetch Company Website": {
+      "main": [
+        [
+          {
+            "node": "NODE 4b - Extract Website Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 4b - Extract Website Text": {
+      "main": [
+        [
+          {
+            "node": "NODE 4c - Detect Pain Signals (OpenAI)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NODE 4d - LinkedIn Contact Search",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NODE 4e - Hunter.io Email Finder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 4c - Detect Pain Signals (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "NODE 4f - Aggregate Scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 4d - LinkedIn Contact Search": {
+      "main": [
+        [
+          {
+            "node": "NODE 4f - Aggregate Scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 4e - Hunter.io Email Finder": {
+      "main": [
+        [
+          {
+            "node": "NODE 4f - Aggregate Scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 4f - Aggregate Scores": {
+      "main": [
+        [
+          {
+            "node": "NODE 5 - Score Filter (>= 60)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 5 - Score Filter (>= 60)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Persona Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Prepare Persona Context": {
+      "main": [
+        [
+          {
+            "node": "NODE 6 - Personalization (OpenAI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 6 - Personalization (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "Assemble Final Lead Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble Final Lead Record": {
+      "main": [
+        [
+          {
+            "node": "NODE 7 - Store in Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 7 - Store in Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "NODE 14 - Sequence Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 14 - Sequence Manager": {
+      "main": [
+        [
+          {
+            "node": "NODE 9a - Generate LinkedIn CSV Export",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Sequence Gate (Active?)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sequence Gate (Active?)": {
+      "main": [
+        [
+          {
+            "node": "Has Email & Is Primary Persona?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Unsubscribed in Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Email & Is Primary Persona?": {
+      "main": [
+        [
+          {
+            "node": "NODE 8a - Send Day-1 Email (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "NODE 8a - Send Day-1 Email (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "NODE 8b - Wait 3 Days for Follow-up",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait 7 Days for WhatsApp",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait 10 Days for Voice Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 8b - Wait 3 Days for Follow-up": {
+      "main": [
+        [
+          {
+            "node": "NODE 8a - Send Day-1 Email (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 9a - Generate LinkedIn CSV Export": {
+      "main": [
+        [
+          {
+            "node": "Write LinkedIn CSV File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write LinkedIn CSV File": {
+      "main": [
+        [
+          {
+            "node": "NODE 9b - LinkedIn Approval Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 9b - LinkedIn Approval Webhook": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 10a - Gmail Reply Trigger": {
+      "main": [
+        [
+          {
+            "node": "NODE 10b - Classify Reply (OpenAI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 10b - Classify Reply (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "NODE 10c - Route by Reply Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 10c - Route by Reply Type": {
+      "main": [
+        [
+          {
+            "node": "NODE 11a - Slack Sales Notification",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NODE 11b - HubSpot CRM Update",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NODE 11c - Auto-Response Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Wait 7 Days for WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "NODE 12a - Warm Lead Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 12a - Warm Lead Check": {
+      "main": [
+        [
+          {
+            "node": "NODE 12b - Send WhatsApp (360Dialog)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Wait 10 Days for Voice Call": {
+      "main": [
+        [
+          {
+            "node": "NODE 13a - Voice Call Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 13a - Voice Call Gate": {
+      "main": [
+        [
+          {
+            "node": "NODE 13b - Bland AI Voice Call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "NODE 13b - Bland AI Voice Call": {
+      "main": [
+        [
+          {
+            "node": "NODE 13c - Call Outcome Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NODE 13c - Call Outcome Webhook": {
+      "main": [
+        [
+          {
+            "node": "NODE 13d - Log Call Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Handler": {
+      "main": [
+        [
+          {
+            "node": "Error → Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "last",
+    "executionTimeout": 3600,
+    "timezone": "Asia/Kolkata"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "rupyz-outreach",
+      "name": "rupyz-outreach"
+    }
+  ],
+  "triggerCount": 3,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "rupyz-v1.0.0",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "rupyz-outreach-pipeline-v1"
+  },
+  "id": "rupyz-outreach-pipeline",
+  "variables": [
+    {
+      "id": "var-sheet-id",
+      "key": "RUPYZ_CLIENT_SHEET_ID",
+      "type": "string",
+      "value": "YOUR_GOOGLE_SHEET_ID_HERE"
+    },
+    {
+      "id": "var-leads-sheet-id",
+      "key": "RUPYZ_LEADS_SHEET_ID",
+      "type": "string",
+      "value": "YOUR_LEADS_GOOGLE_SHEET_ID_HERE"
+    },
+    {
+      "id": "var-serpapi",
+      "key": "SERPAPI_KEY",
+      "type": "string",
+      "value": "YOUR_SERPAPI_KEY_HERE"
+    },
+    {
+      "id": "var-hunter",
+      "key": "HUNTER_API_KEY",
+      "type": "string",
+      "value": "YOUR_HUNTER_IO_KEY_HERE"
+    },
+    {
+      "id": "var-dialog360",
+      "key": "DIALOG360_API_KEY",
+      "type": "string",
+      "value": "YOUR_360DIALOG_API_KEY_HERE"
+    },
+    {
+      "id": "var-bland",
+      "key": "BLAND_AI_API_KEY",
+      "type": "string",
+      "value": "YOUR_BLAND_AI_KEY_HERE"
+    },
+    {
+      "id": "var-slack-sales",
+      "key": "SLACK_CHANNEL_SALES",
+      "type": "string",
+      "value": "#rupyz-hot-leads"
+    },
+    {
+      "id": "var-slack-errors",
+      "key": "SLACK_CHANNEL_ERRORS",
+      "type": "string",
+      "value": "#rupyz-pipeline-errors"
+    },
+    {
+      "id": "var-outreach-email",
+      "key": "RUPYZ_OUTREACH_EMAIL",
+      "type": "string",
+      "value": "outreach@rupyz.com"
+    },
+    {
+      "id": "var-calling-number",
+      "key": "RUPYZ_CALLING_NUMBER",
+      "type": "string",
+      "value": "+91XXXXXXXXXX"
+    },
+    {
+      "id": "var-webhook-base",
+      "key": "N8N_WEBHOOK_BASE_URL",
+      "type": "string",
+      "value": "https://YOUR_N8N_INSTANCE/webhook"
+    }
+  ]
+}
